@@ -42,8 +42,8 @@ RISK_MAX_SLIPPAGE_BPS = 10000  # risk cuts may fill through any gap (engine max)
 DD_CUT_BPS = 1200            # 12% drawdown from peak -> cut all exposure to cash for the rest
 MIN_TRADES = 8               # guardrail trade floor the activity logic guarantees
 MICRO_BPS = 10               # tiny scheduled rebalance size for the activity floor
-PROBE_NOTIONAL_UNITS = 1_000_000  # 1 USDC minimum-notional probe if no trend names are held
-PROBE_MAX_BPS = 10           # cap probe size at 0.1% of equity for safety
+PROBE_NOTIONAL_MULT = 10     # probe tranche floor = 10x the protocol minimum notional (10 USDC)
+PROBE_MAX_BPS = 10           # probe tranche = max(10x min notional, 0.1% of equity)
 MAX_ORDERS_PER_BAR = 16      # protocol cap (and our own reply cap)
 
 USDC_UNITS = 1_000_000       # quote_scale 6: raw USDC units per USDC
@@ -109,7 +109,7 @@ class Strategy:
         if projected < MIN_TRADES and not orders:
             probe_sym = self._deepest_core(state)
             if probe_sym is not None:
-                max_probe = max(self.min_notional, equity * PROBE_MAX_BPS // BPS)
+                probe_floor = max(self.min_notional * PROBE_NOTIONAL_MULT, equity * PROBE_MAX_BPS // BPS)
                 h = state.positions.get(probe_sym)
                 if h is not None and h.qty > 0:
                     orders.append({
@@ -117,7 +117,7 @@ class Strategy:
                         "max_slippage_bps": RISK_MAX_SLIPPAGE_BPS,
                     })
                 elif state.cash >= self.min_notional:
-                    notional = min(PROBE_NOTIONAL_UNITS, max_probe, state.cash)
+                    notional = min(probe_floor, state.cash)
                     if notional >= self.min_notional:
                         orders.append({
                             "side": "buy", "symbol": probe_sym,
@@ -338,7 +338,7 @@ class Strategy:
                     h = state.positions.get(fb)
                     cur_qty = h.qty if h else 0
                     cur_value = state.value(fb, cur_qty) if cur_qty else 0
-                    fb_target = max(self.min_notional, equity * PROBE_MAX_BPS // BPS)
+                    fb_target = max(self.min_notional * PROBE_NOTIONAL_MULT, equity * PROBE_MAX_BPS // BPS)
                     if cur_value * 2 < fb_target and cash_budget >= self.min_notional:
                         notional = min(fb_target - cur_value, micro_notional, cash_budget)
                         if notional >= self.min_notional:

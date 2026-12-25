@@ -20,8 +20,9 @@ byte-identically.
   0.30%/h realized-volatility target with a 0.5 floor; otherwise stay in cash.
 - **Low-churn rebalancing:** rebalance at most every 8 bars with a 4% no-trade
   band for drift-only trades; entries and exits are exempt. A tiny scheduled
-  rebalance (<= 0.1% of equity) or a 1 USDC minimum-notional probe keeps at
-  least 8 fills over a 72-bar window even when the tape is dead flat.
+  rebalance (<= 0.1% of equity) or a 10x-minimum-notional probe tranche
+  (10 USDC, <= 0.1% of equity) keeps at least 8 fills over a 72-bar window
+  even when the tape is dead flat.
 - **Hard risk:** if drawdown from the equity peak reaches 12%, sell everything
   and stay in cash for the rest of the window; this keeps the 25% guardrail
   safe. Routine orders use a 250 bps max-slippage guard; risk cuts use the
@@ -66,8 +67,10 @@ buy-and-hold column is equal-weight buy-and-hold over the same window.
   no orders were rejected. Rolling windows beat B&H in 5 of 6 cases (5 of 6
   at 2x fees). The worst rolling window starts at bar 24, a rally window where
   B&H gained +3.82% while the strategy stayed mostly in cash.
-- Dead-flat synthetic 72-bar test: 8 fills, return -0.0012% (-0.0020% at 2x
-  fees), max drawdown 0.0012%.
+- Dead-flat synthetic 72-bar test: 8 fills of 10 USDC probes, return -0.0012%
+  (-0.0020% at 2x fees), max drawdown 0.0012%. The protocol's
+  `min_notional_quote_units` is 1 USDC and every filled order counts as a
+  trade (flatten closes excluded); probes are sized at 10x the minimum.
 
 Development notes and the one-parameter-at-a-time robustness sweep are in
 `work/notes.md` in the development workspace.
